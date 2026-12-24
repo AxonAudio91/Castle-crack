@@ -81,7 +81,7 @@
   let S = 1, OX = 0, OY = 0, VW = 0, VH = 0, D = 1;
   const scene = Scene3D.createScene(document.getElementById('w'));
   function resize() {
-    D = Math.min(2.5, window.devicePixelRatio || 1);
+    D = Math.min(2, window.devicePixelRatio || 1);
     VW = window.innerWidth; VH = window.innerHeight;
     cv.width = VW * D; cv.height = VH * D; cv.style.width = VW + 'px'; cv.style.height = VH + 'px';
     // margini per tacca e barra di iPhone

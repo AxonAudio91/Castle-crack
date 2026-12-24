@@ -19,11 +19,11 @@ const X = v => v - 200, Z = v => v - 350;
 /* ---- forme unite in un'unica geometria colorata (pochi disegni = fluido) ---- */
 const G = {
   box: new THREE.BoxGeometry(1, 1, 1),
-  cyl: new THREE.CylinderGeometry(1, 1, 1, 14),
+  cyl: new THREE.CylinderGeometry(1, 1, 1, 20),
   oct: new THREE.CylinderGeometry(1, 1, 1, 8),
-  cone: new THREE.ConeGeometry(1, 1, 12),
-  ball: new THREE.SphereGeometry(1, 10, 8),
-  dome: new THREE.SphereGeometry(1, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2),
+  cone: new THREE.ConeGeometry(1, 1, 18),
+  ball: new THREE.SphereGeometry(1, 14, 10),
+  dome: new THREE.SphereGeometry(1, 14, 7, 0, Math.PI * 2, 0, Math.PI / 2),
   rock: new THREE.DodecahedronGeometry(1, 0),
   tyre: new THREE.TorusGeometry(1, .42, 8, 14)
 };
@@ -75,18 +75,25 @@ function towerModel(o, type, level) {
       const r = 22 - i * 1.5;
       b.add(G.cyl, STONE, 0, y + 11, 0, r, 22, r);
       for (const a of [-.55, .55]) b.add(G.box, DARK, Math.sin(a) * r, y + 12, Math.cos(a) * r, 4.5, 10, 3, 0, a, 0);
+      b.add(G.cyl, STONE2, 0, y + 1.5, 0, r + 1.5, 3, r + 1.5);
       b.add(G.cyl, p[1], 0, y + 25, 0, r + 5, 6, r + 5);
+      b.add(G.cyl, p[0], 0, y + 28.6, 0, r + 4, 1.6, r + 4);
+      for (const a of [-.55, .55]) b.add(G.box, STONE2, Math.sin(a) * (r + .6), y + 6, Math.cos(a) * (r + .6), 7, 2, 3, 0, a, 0);
       y += 28;
     }
     const r = 22 - level * 1.5;
     for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; b.add(G.box, STONE, Math.cos(a) * (r + 2), y + 2, Math.sin(a) * (r + 2), 7, 8, 7, 0, -a, 0); }
     b.add(G.cone, p[0], 0, y + 13, 0, r - 2, 24, r - 2);
     b.add(G.cyl, '#6b5140', 0, y + 30, 0, 1.2, 14, 1.2);
-    b.add(G.box, p[1], 7, y + 33, 0, 13, 8, 1.5);
+    b.add(G.ball, '#ffd23f', 0, y + 37.5, 0, 2.2, 2.2, 2.2);
     b.add(G.box, p[2], 0, 15, 22, 11, 18, 3);
     h = y + 28;
   }
   const m = mesh(b); m.userData.h = h * .9;
+  if (type === 't') {
+    const f = Builder(); f.add(G.box, p[0], 5, 0, 0, 9, 9, 1.4); f.add(G.box, p[1], 12, -.6, 0, 6, 6.5, 1.4);
+    const flag = mesh(f); flag.position.y = h + 5; m.add(flag); m.userData.flag = flag;
+  }
   return m;
 }
 /* copricapi delle skin (solo per i tuoi omini) */
@@ -108,11 +115,18 @@ function hat(b, skin, p) {
 }
 function manGeo(o, skin) {
   const p = COL[o], b = Builder();
-  b.add(G.box, p[2], -3, 3, 0, 4, 7, 4); b.add(G.box, p[2], 3, 3, 0, 4, 7, 4);
-  b.add(G.cyl, p[1], 0, 11, 0, 5.5, 10, 5.5);
+  b.add(G.cyl, p[1], 0, 11.5, 0, 5.2, 9, 5.2); b.add(G.ball, p[1], 0, 15.5, 0, 5.2, 3, 5.2);
+  b.add(G.cyl, DARK, 0, 8, 0, 5.4, 1.8, 5.4); b.add(G.box, p[2], 0, 12, -5.5, 7, 7, 3.5);
+  for (const x of [-6, 6]) { b.add(G.cyl, p[1], x, 12.5, 1.5, 1.8, 7, 1.8, -.6); b.add(G.ball, '#ffd3a8', x, 10, 3.5, 1.9, 1.9, 1.9); }
+  for (const x of [-1.8, 1.8]) b.add(G.ball, '#2b1a05', x, 20.5, 4.7, .8, 1, .6);
   b.add(G.ball, '#ffd3a8', 0, 20, 0, 5, 5, 5);
   hat(b, skin, p);
   b.add(G.box, DARK, 5, 12, 4, 2.5, 2.5, 13);
+  return b.build();
+}
+function legGeo(o) {   // perno sull'anca: l'origine e' in cima alla gamba
+  const p = COL[o], b = Builder();
+  b.add(G.cyl, p[2], 0, -3, 0, 2.1, 6.5, 2.1); b.add(G.box, DARK, 0, -6.4, 1.2, 4.2, 2.6, 6);
   return b.build();
 }
 function tankGeo(o) {
@@ -165,10 +179,25 @@ function environment(theme, walls) {
   return group;
 }
 
+/* ciuffi, fiori e sassi sul campo, lontani da torri e mine */
+function decor(theme, g) {
+  const b = Builder(), r = rand(977 + g.towers.length * 31), th = THEME[theme];
+  const tuft = { prato: '#6fb83c', neve: '#ffffff', lava: '#6b5570', deserto: '#d9ac5c', autunno: '#a98a2c', notte: '#2f574f', palude: '#5d7a3a', ciliegi: '#7fbf52' }[theme];
+  const bloom = { prato: ['#ffffff', '#ffe14d'], ciliegi: ['#ff9ec4', '#ffffff'], autunno: ['#e8611a', '#ffc53d'], notte: ['#9ff5ff', '#d5b8ff'], palude: ['#d9f06a', '#ffffff'], lava: ['#ff8a1f', '#ffd23f'] }[theme];
+  for (let i = 0; i < 260; i++) {
+    const x = (r() - .5) * 460, z = -285 + r() * 580, k = r();
+    if (g.towers.some(t => Math.hypot(X(t.x) - x, Z(t.y) - z) < 46) || g.mines.some(m => Math.hypot(X(m.x) - x, Z(m.y) - z) < 16)) continue;
+    if (k < .6) for (let j = -1; j <= 1; j++) b.add(G.cone, tuft, x + j * 2.6, 2.6 - Math.abs(j), z + (j ? 1 : 0), 1.4, 6 - Math.abs(j) * 2, 1.4, 0, 0, -j * .35);
+    else if (k < .82 && bloom) { const c = bloom[i % 2]; b.add(G.ball, c, x, 2, z, 2.4, 1.2, 2.4); b.add(G.ball, c, x + 5, 1.6, z + 3, 1.8, 1, 1.8); }
+    else b.add(G.rock, th.rock, x, 1, z, 2 + r() * 3, 1.5 + r() * 2, 2 + r() * 3, r(), r(), 0);
+  }
+  return mesh(b, false);
+}
+
 /* ---- scena ---- */
 export function createScene(canvas) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   const scene = new THREE.Scene();
   const cam = new THREE.PerspectiveCamera(30, 1, 50, 6000);
   scene.add(new THREE.HemisphereLight('#ffffff', '#8a8f9c', 2.0));
@@ -177,10 +206,10 @@ export function createScene(canvas) {
   Object.assign(sun.shadow.camera, { left: -360, right: 360, top: 460, bottom: -460, near: 100, far: 1500 });
   scene.add(sun);
 
-  const units = [], mans = [], tanks = [], MAX = 400;
+  const units = [], mans = [], tanks = [], legs = [], MAX = 400;
   for (let o = 1; o <= 3; o++) {
-    for (const [list, geo] of [[mans, manGeo(o)], [tanks, tankGeo(o)]]) {
-      const im = new THREE.InstancedMesh(geo, MAT, MAX);
+    for (const [list, geo, n] of [[mans, manGeo(o), MAX], [tanks, tankGeo(o), MAX], [legs, legGeo(o), MAX * 2]]) {
+      const im = new THREE.InstancedMesh(geo, MAT, n);
       im.count = 0; im.castShadow = true; im.frustumCulled = false; scene.add(im); list[o] = im; units.push(im);
     }
   }
@@ -189,20 +218,22 @@ export function createScene(canvas) {
   for (let i = 0; i < 6; i++) mineB.add(G.box, '#2b2f36', Math.cos(i) * 8, 3, Math.sin(i) * 8, 4, 3, 4, 0, -i, 0);
   const mineGeo = mineB.build();
   const lampGeo = new THREE.SphereGeometry(2.8, 8, 6), lampMat = new THREE.MeshBasicMaterial({ color: '#ff3b3b' });
-  const roadGeo = new THREE.BoxGeometry(1, 1, 1), stripeGeo = new THREE.BoxGeometry(7, 1.2, 2.5);
+  const roadGeo = new THREE.BoxGeometry(1, 1, 1), stripeGeo = new THREE.ShapeGeometry(new THREE.Shape([[-5, -3], [0, 2], [5, -3], [5, 0], [0, 5], [-5, 0]].map(v => new THREE.Vector2(v[0], v[1])))).rotateX(Math.PI / 2);
   const roadMat = COL.map(p => new THREE.MeshBasicMaterial({ color: p[0], transparent: true, opacity: .62, depthWrite: false }));
-  const stripeMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: .75, depthWrite: false });
+  const stripeMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: .8, depthWrite: false, side: THREE.DoubleSide });
   const ringGeo = new THREE.RingGeometry(.88, 1, 48), discGeo = new THREE.CircleGeometry(1, 48);
   const flat = (geo, colorHex, opacity) => { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide })); m.rotation.x = -Math.PI / 2; return m; };
 
   let world = null, env = null, game = null, theme = 'prato';
-  const roads = new Map(), towers = [], mines = [];
+  const roads = new Map(), towers = [], mines = [], clouds = [], lane = new WeakMap();
+  let spawned = 0;
 
   /* colore scelto in bottega: rifa omini, carri e strade del giocatore */
   let skin = 'soldato';
   function setPlayerColor(pal, look) {
     COL[1] = pal; skin = look || 'soldato';
     mans[1].geometry.dispose(); mans[1].geometry = manGeo(1, skin);
+    legs[1].geometry.dispose(); legs[1].geometry = legGeo(1);
     tanks[1].geometry.dispose(); tanks[1].geometry = tankGeo(1);
     roadMat[1].color.set(pal[0]);
     for (const w of towers) w.key = '';
@@ -213,7 +244,9 @@ export function createScene(canvas) {
     game = g; theme = themeName;
     world = new THREE.Group(); scene.add(world);
     scene.background = new THREE.Color(THEME[theme].g);
-    env = environment(theme, g.walls); world.add(env);
+    env = environment(theme, g.walls); world.add(env); world.add(decor(theme, g));
+    clouds.length = 0;
+    for (let i = 0; i < 3; i++) { const c = flat(discGeo, '#10202f', .07); c.scale.set(90 + i * 25, 45 + i * 12, 1); c.position.set(-300 + i * 260, 2.4, -200 + i * 200); world.add(c); clouds.push(c); }
     roads.clear(); towers.length = 0; mines.length = 0;
     for (const t of g.towers) {
       const holder = new THREE.Group(); holder.position.set(X(t.x), 0, Z(t.y)); world.add(holder);
@@ -233,7 +266,7 @@ export function createScene(canvas) {
   function syncTower(w, time, tier) {
     const t = w.t, level = tier(t), key = t.o + t.type + level;
     if (key !== w.key) {
-      if (w.model) { w.holder.remove(w.model); w.model.geometry.dispose(); }
+      if (w.model) { w.holder.remove(w.model); w.model.traverse(o => o.geometry && o.geometry.dispose()); }
       if (w.gun) { w.holder.remove(w.gun); w.gun.geometry.dispose(); w.gun = null; }
       if (w.range) { w.holder.remove(w.range); w.range = null; }
       w.model = towerModel(t.o, t.type, level); w.holder.add(w.model);
@@ -253,6 +286,8 @@ export function createScene(canvas) {
     w.pop = Math.min(1, w.pop + .07);
     const bounce = 1 + Math.sin(w.pop * Math.PI) * .22 + (t.flash > 0 ? t.flash * .35 : 0);
     w.model.scale.set(bounce * .9, .9 / Math.sqrt(bounce), bounce * .9);
+    const flag = w.model.userData.flag;
+    if (flag) flag.rotation.y = Math.sin(time * 3.2 + t.id) * .45 + Math.sin(time * 7 + t.id) * .1;
     if (w.gun) w.gun.rotation.y = w.aim !== undefined ? w.aim : time * .6;
     w.smoke.forEach((s, i) => {
       const k = (time * .6 + i / 3) % 1;
@@ -283,16 +318,28 @@ export function createScene(canvas) {
     }
   }
 
-  function syncUnits(time) {
+  const body = new THREE.Object3D(), leg = new THREE.Object3D(), M = new THREE.Matrix4();
+  function syncUnits() {
     units.forEach(u => u.count = 0);
     for (const u of game.units) {
       const A = game.towers[u.a], B = game.towers[u.b], p = game.pos(u), im = (u.tank ? tanks : mans)[u.o];
       if (im.count >= MAX) continue;
-      const step = u.tank ? 0 : Math.abs(Math.sin(u.d * .35));
-      tmp.position.set(X(p.x), 2 + step * 3.5, Z(p.y));
-      tmp.rotation.set(0, Math.atan2(B.x - A.x, B.y - A.y), u.tank ? 0 : Math.sin(u.d * .35) * .14);
-      tmp.scale.setScalar(u.tank ? .7 + u.hp * .075 : 1.12); tmp.updateMatrix();
-      im.setMatrixAt(im.count++, tmp.matrix);
+      if (!lane.has(u)) lane.set(u, (spawned++ % 2 ? 1 : -1) * 1.6);
+      const dx = B.x - A.x, dz = B.y - A.y, len = Math.hypot(dx, dz) || 1;
+      // ognuno tiene la destra, con un piccolo scarto; escono ed entrano dalle torri in modo morbido
+      const off = u.tank ? 2 : 3 + lane.get(u), grow = Math.max(0, Math.min(1, (u.d - 8) / 22, (len - u.d - 6) / 18));
+      const phase = u.d * .42, bob = u.tank ? 0 : (1 - Math.cos(phase * 2)) * .8;
+      const size = (u.tank ? .7 + u.hp * .075 : 1.12) * (.35 + .65 * grow);
+      body.position.set(X(p.x) - dz / len * off, 1.5 + bob, Z(p.y) + dx / len * off);
+      body.rotation.set(u.tank ? 0 : .1, Math.atan2(dx, dz), u.tank ? 0 : Math.sin(phase) * .06, 'YXZ');
+      body.scale.setScalar(size); body.updateMatrix();
+      im.setMatrixAt(im.count++, body.matrix);
+      if (u.tank) continue;
+      const L = legs[u.o];
+      for (const side of [-1, 1]) {
+        leg.position.set(side * 2.8, 7.4, 0); leg.rotation.set(Math.sin(phase) * .75 * side, 0, 0); leg.updateMatrix();
+        L.setMatrixAt(L.count++, M.multiplyMatrices(body.matrix, leg.matrix));
+      }
     }
     units.forEach(u => u.instanceMatrix.needsUpdate = true);
   }
@@ -327,7 +374,7 @@ export function createScene(canvas) {
   }
 
   /* inquadratura: tutto il campo deve stare tra top e bottom (pixel) */
-  let vw = 1, vh = 1;
+  let vw = 1, vh = 1, ratio = 2, frames = 0, spent = 0;
   const v = new THREE.Vector3();
   function project(x, y, h) {
     v.set(X(x), h || 0, Z(y)).project(cam);
@@ -335,7 +382,7 @@ export function createScene(canvas) {
   }
   function resize(w, h, dpr, top) {
     vw = w; vh = h;
-    renderer.setPixelRatio(Math.min(2, dpr)); renderer.setSize(w, h);
+    renderer.setPixelRatio(Math.min(ratio, dpr)); renderer.setSize(w, h);
     cam.aspect = w / h; cam.clearViewOffset();
     const elev = 47 * Math.PI / 180;
     const pts = [[24, 80, 80], [376, 80, 80], [24, 640, 0], [376, 640, 0]];
@@ -360,8 +407,18 @@ export function createScene(canvas) {
     if (!game) return;
     for (const w of towers) syncTower(w, time, tier);
     for (const q of mines) { q.node.visible = !q.m.dead; q.lamp.visible = Math.sin(time * 6 + q.m.x) > -.2; }
-    syncRoads(time, dt); syncUnits(time); syncParts(dt);
+    syncRoads(time, dt); syncUnits(); syncParts(dt); adapt(dt);
+    clouds.forEach((c, i) => { c.position.x = ((time * (9 + i * 3) + i * 260) % 760) - 380; });
     renderer.render(scene, cam);
+  }
+  /* se il telefono fatica, abbassa un poco la risoluzione e infine le ombre */
+  function adapt(dt) {
+    if (dt <= 0) return;
+    spent += dt; if (++frames < 100) return;
+    const slow = spent / frames > 1 / 48; frames = 0; spent = 0;
+    if (!slow) return;
+    if (ratio > 1.25) { ratio = ratio > 1.5 ? 1.5 : 1.25; renderer.setPixelRatio(Math.min(ratio, window.devicePixelRatio || 1)); renderer.setSize(vw, vh); }
+    else if (sun.castShadow) sun.castShadow = false;
   }
   const height = i => towers[i].model ? towers[i].model.userData.h : 60;
   return { setPlayerColor, load, render, resize, project, unproject, burst, ring, shot, height };
