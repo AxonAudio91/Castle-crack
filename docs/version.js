@@ -1,1 +1,1 @@
-window.APP_VERSION = {"code": 10, "name": "3.5"};
+window.APP_VERSION = {"code": 11, "name": "3.6"};

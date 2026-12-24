@@ -37,6 +37,11 @@ Monete a ogni vittoria, un baule ogni 5 livelli, un regalo al giorno. In Bottega
 La chiave in `chiave-firma/` non è nel repository e non va pubblicata. Per aggiornare l'app senza
 disinstallarla serve sempre la stessa chiave.
 
+## Esercito
+
+Vincendo i livelli si sbloccano 6 soldati e 5 carri armati più forti (Bottega → Esercito).
+Anche i nemici si rinforzano, ma meno di te.
+
 ## Aggiornamenti e salvataggi
 
 Dalla versione 3.4 il gioco si aggiorna da solo: nella schermata iniziale compare il pulsante "Aggiorna".

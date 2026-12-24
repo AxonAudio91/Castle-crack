@@ -1,7 +1,7 @@
 /* Castle Crack - grafica, menu, tocco e suoni. Licenza MIT. */
 (function () {
   'use strict';
-  const { W, H, LEVELS, weekOf, unlocked, PER_WEEK, MAXN, Game, levelDef, dist, cross, tier, maxLinks, rng } = TC;
+  const { SOLDIERS, TANKS, W, H, LEVELS, weekOf, unlocked, PER_WEEK, MAXN, Game, levelDef, dist, cross, tier, maxLinks, rng } = TC;
   const cv = document.getElementById('c'), x = cv.getContext('2d');
   const COL = [
     ['#b9c0c8', '#8d959f', '#6b737d'], ['#3fd0c9', '#1ea39d', '#12736f'],
@@ -29,7 +29,13 @@
     { name: 'Verde', price: 400, pal: ['#4fd66a', '#27a844', '#17702c'] },
     { name: 'Rosa', price: 500, pal: ['#ff85c8', '#e24a9e', '#9c2a6a'] },
     { name: 'Blu', price: 700, pal: ['#5b9dff', '#2f6fe0', '#1c479a'] }];
-  const bonus = () => ({ troops: save.up.troops * 2, grow: save.up.grow * .06, speed: save.up.speed * .06 });
+  const bonus = () => ({ troops: save.up.troops * 2, grow: save.up.grow * .06, speed: save.up.speed * .06, soldier: save.soldier, tank: save.tank });
+  /* esercito sbloccato in base al livello piu' alto battuto */
+  const beaten = () => (save.max || 1) - 1;
+  const owned = list => list.filter(k => beaten() >= k.req);
+  const best = list => owned(list).pop().id;
+  save.soldier = save.soldier || best(SOLDIERS); save.tank = save.tank || best(TANKS);
+  let news = [];   // sbloccati con l'ultima vittoria (vengono messi subito in campo)
   const today = () => { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); };
   let prize = 0, chest = 0;   // premi dell'ultima vittoria
   save.skins = save.skins || ['soldato']; save.skin = save.skin || 'soldato';
@@ -209,6 +215,7 @@
         rr(x, 90, 402, 220, 14, 7); fill(x, '#324256');
         rr(x, 90, 402, Math.max(14, 220 * done / 5), 14, 7); fill(x, '#ffd23f');
       }
+      if (win && news.length) text(x, 'Sbloccato: ' + news.join(' e ') + '!', 200, 170, 20, '#6fe08a', '#233');
       if (win && chest) {
         chestIcon(200, 470, false);
         button('Apri il baule', 100, 504, 200, 56, '#c9861a', () => { save.coins += chest; save.chests[Math.ceil(level / 5)] = true; prize = chest; chest = 0; endT = .7; store(); sound('win'); }, 20);
@@ -305,7 +312,8 @@
     menuBg();
     text(x, 'BOTTEGA', 200, 40, 34, '#fff', '#10202f');
     coins(200, 82, String(save.coins), 22);
-    ['Potenzia', 'Omini', 'Colori'].forEach((n, i) => button(n, 20 + i * 122, 104, 112, 38, tab === i ? '#e2741a' : '#44546a', () => tab = i, 16));
+    ['Potenzia', 'Esercito', 'Omini', 'Colori'].forEach((n, i) => button(n, 16 + i * 93, 104, 86, 38, tab === [0, 3, 1, 2][i] ? '#e2741a' : '#44546a', () => tab = [0, 3, 1, 2][i], 14));
+    if (tab === 3) army();
     button('Indietro', 130, 640, 140, 44, '#44546a', () => screen = 'home', 16);
     const price = (label, a, b, cost, fn) => button(label, a, b, 96, 40, save.coins >= cost ? '#1ea39d' : '#56657a', () => {
       if (save.coins < cost) return sound('no');
@@ -349,7 +357,47 @@
       text(x, own ? k.name : k.price + ' ★', a + 54, b + 61, 14, save.color === i ? '#223' : '#fff');
     });
   }
-  function applySkin() { const p = SKINS[save.color].pal; COL[1] = p; scene.setPlayerColor(p, save.skin); demoOn = false; }
+  function tankIcon(a, b, id, pal) {
+    const big = id === 'pesante' || id === 'mammut', w = big ? 25 : 21;
+    rr(x, a - w, b + 2, w * 2, 12, 6); fill(x, '#2b2f38');
+    rr(x, a - w + 4, b - 8, w * 2 - 8, 13, 4); fill(x, id === 'corazzato' ? '#8d949e' : pal[1]);
+    rr(x, a - (big ? 13 : 10), b - 18, big ? 26 : 20, 13, 6); fill(x, pal[0]);
+    x.fillStyle = pal[2];
+    if (id === 'doppio' || id === 'mammut') { x.fillRect(a + 6, b - 18, 24, 4); x.fillRect(a + 6, b - 11, 24, 4); }
+    else x.fillRect(a + 6, b - 15, id === 'lampo' ? 28 : 21, big ? 7 : id === 'lampo' ? 3 : 5);
+    if (id === 'lampo') { x.fillStyle = '#ffd23f'; for (let i = 0; i < 3; i++) x.fillRect(a - w - 12 + i * 2, b - 8 + i * 7, 9, 3); }
+    if (id === 'mammut') { circ(x, a, b - 20, 6, '#ffd23f'); for (const s of [-12, 0, 12]) circ(x, a + s, b - 2, 2.5, '#ffd23f'); }
+  }
+  function soldierIcon(a, b, id, pal) {
+    face(a, b, save.skin, pal);
+    if (id === 'lanciere') { x.fillStyle = '#8a5a32'; x.fillRect(a + 17, b - 16, 3, 40); x.beginPath(); x.moveTo(a + 14, b - 14); x.lineTo(a + 18.5, b - 26); x.lineTo(a + 23, b - 14); fill(x, '#e6ebf2'); }
+    if (id === 'guerriero' || id === 'paladino' || id === 'campione') { rr(x, a - 25, b + 4, 15, 20, 7); fill(x, id === 'guerriero' ? pal[2] : id === 'paladino' ? '#f4f7fb' : '#ffd23f'); circ(x, a - 17.5, b + 13, 3, '#ffd23f'); }
+    if (id === 'granatiere') for (const s of [13, 22]) circ(x, a + s, b + 18, 5, '#2f7d3a');
+    if (id === 'campione') { circ(x, a + 18, b - 12, 4, '#ffd23f'); }
+    if (id === 'titano') { x.fillStyle = '#8a5a32'; x.fillRect(a + 17, b - 4, 4, 28); rr(x, a + 11, b - 15, 16, 13, 3); fill(x, '#8d949e'); }
+  }
+  function army() {
+    const pal = SKINS[save.color].pal;
+    const card = (list, key, k, a, b, w, icon) => {
+      const open = beaten() >= k.req, on = save[key] === k.id;
+      button('', a, b, w, 88, on ? '#f4f7fb' : '#3c4d63', () => {
+        if (!open) return sound('no');
+        save[key] = k.id; applySkin(); store();
+      });
+      x.save(); if (!open) x.globalAlpha = .35;
+      icon(a + w / 2, b + 36, k.id, pal); x.restore();
+      text(x, open ? k.name : '🔒 Vinci il ' + k.req, a + w / 2, b + 74, open ? 13 : 11, on ? '#223' : '#fff');
+    };
+    text(x, 'Soldati', 200, 164, 16, '#ffd23f');
+    SOLDIERS.forEach((k, i) => card(SOLDIERS, 'soldier', k, 20 + (i % 4) * 92 + (i > 3 ? 46 : 0), 178 + Math.floor(i / 4) * 96, 84, soldierIcon));
+    text(x, 'Carri armati (escono dalle fabbriche)', 200, 380, 16, '#ffd23f');
+    TANKS.forEach((k, i) => card(TANKS, 'tank', k, 24 + (i % 3) * 122, 394 + Math.floor(i / 3) * 96, 108, tankIcon));
+    const s = SOLDIERS.find(k => k.id === save.soldier), t = TANKS.find(k => k.id === save.tank);
+    const n = v => String(Math.round(v * 100) / 100).replace('.', ',');
+    text(x, s.name + ': vita ' + n(s.hp) + ' · attacco ' + n(s.atk) + ' · velocità ' + n(s.spd), 200, 594, 12, '#c4d3e6');
+    text(x, t.name + ': vita ' + n(t.hp) + ' · attacco ' + n(t.atk) + ' · velocità ' + n(t.spd), 200, 612, 12, '#c4d3e6');
+  }
+  function applySkin() { const p = SKINS[save.color].pal; COL[1] = p; scene.setPlayerColor(p, save.skin, SOLDIERS.find(k => k.id === save.soldier), TANKS.find(k => k.id === save.tank)); demoOn = false; }
   function levels() {
     menuBg();
     const top = unlocked(), pages = Math.ceil(top / 20);
@@ -434,13 +482,17 @@
         drag = null; if (game.over !== 1) sound('over');
         if (game.over === 1) {
           // monete: piene la prima volta, poco per le repliche (di piu' se migliori le stelle)
-          const before = save.stars[level] || 0;
+          const before = save.stars[level] || 0, was = beaten();
           prize = before ? 5 + Math.max(0, stars() - before) * 10 : 20 + stars() * 10 + Math.floor(level / 4);
           const region = Math.ceil(level / 5);
           chest = level % 5 === 0 && !save.chests[region] ? 100 + region * 20 : 0;
           save.coins += prize;
           sound('win');
           save.stars[level] = Math.max(stars(), save.stars[level] || 0); save.max = Math.max(save.max, level + 1);
+          news = [];
+          for (const [list, key] of [[SOLDIERS, 'soldier'], [TANKS, 'tank']])
+            for (const k of list) if (k.req > was && k.req <= beaten()) { news.push(k.name); save[key] = k.id; }
+          if (news.length) applySkin();
           const wk = weekly(); wk.wins++; if (stars() === 3) wk.perfect++;
           store();
           for (let i = 0; i < 90; i++) fx.push({ x: Math.random() * 400, y: -40 - Math.random() * 300, v: 140 + Math.random() * 180, c: ['#ffe14d', '#3fd6cf', '#ff6b6b', '#b97ff5'][i % 4], t: 0 });

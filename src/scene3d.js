@@ -98,8 +98,8 @@ function towerModel(o, type, level) {
   return m;
 }
 /* copricapi delle skin (solo per i tuoi omini) */
+const GOLD = '#ffd23f';
 function hat(b, skin, p) {
-  const GOLD = '#ffd23f';
   if (skin === 'cavaliere') { b.add(G.dome, '#c9d0da', 0, 21, 0, 6.4, 7, 6.4); b.add(G.box, '#e23b4a', 0, 29, -1, 2, 6, 9); b.add(G.box, DARK, 0, 20, 5, 7, 2, 1.5); }
   else if (skin === 'mago') { b.add(G.cyl, p[2], 0, 23.5, 0, 8, 1.5, 8); b.add(G.cone, p[1], 0, 31, 0, 5.5, 15, 5.5); b.add(G.ball, GOLD, 0, 39, 0, 2, 2, 2); }
   else if (skin === 'natale') { b.add(G.cyl, '#ffffff', 0, 23.5, 0, 6, 2.5, 6); b.add(G.cone, '#d9303e', 0, 29, -1, 5, 11, 5, -.35); b.add(G.ball, '#ffffff', 0, 34, -3.5, 2.5, 2.5, 2.5); b.add(G.ball, '#ffffff', 0, 17, 4, 3.5, 3, 2); }
@@ -114,7 +114,19 @@ function hat(b, skin, p) {
   else if (skin === 'zucca') { b.add(G.ball, '#f08a1d', 0, 21, 0, 8, 7, 8); b.add(G.cyl, '#3f7d35', 0, 29, 0, 1.4, 4, 1.4); for (const s of [-1, 1]) b.add(G.box, '#2b1a05', s * 2.8, 22, 7.6, 2.4, 2.4, 1); b.add(G.box, '#2b1a05', 0, 18, 7.6, 6, 1.6, 1); }
   else b.add(G.dome, p[0], 0, 21, 0, 6, 6, 6);
 }
-function manGeo(o, skin) {
+/* equipaggiamento dei soldati sbloccati */
+function gear(b, kind, p) {
+  const STEEL = '#c9d0da';
+  const shield = c => { b.add(G.box, c, -8, 11, 4.5, 2, 12, 9); b.add(G.ball, GOLD, -9.2, 11, 4.5, 1.6, 2, 2); };
+  const pads = c => { for (const s of [-1, 1]) b.add(G.ball, c, s * 6.5, 15.5, 0, 3.6, 2.8, 3.6); };
+  if (kind === 'lanciere') { b.add(G.cyl, '#8a5a32', 7, 17, 4, .8, 30, .8); b.add(G.cone, STEEL, 7, 34, 4, 2, 6, 2); }
+  else if (kind === 'guerriero') { shield(p[2]); pads(STEEL); }
+  else if (kind === 'granatiere') { for (let i = -1; i <= 1; i++) b.add(G.ball, '#2f5d33', i * 3.6, 9, 5.4, 2, 2.3, 2); b.add(G.box, '#6b4a2b', 0, 14, -8, 9, 11, 5); }
+  else if (kind === 'paladino') { shield('#f4f7fb'); pads(GOLD); b.add(G.box, GOLD, 0, 13, 4.6, 7, 6, 1.6); }
+  else if (kind === 'campione') { shield(GOLD); pads(GOLD); b.add(G.box, '#d9303e', 0, 11, -8, 11, 14, 1.6); b.add(G.cone, GOLD, 7.5, 24, 5, 2, 11, 2); }
+  else if (kind === 'titano') { pads('#5d6775'); for (const s of [-1, 1]) b.add(G.cone, '#f4f7fb', s * 8, 20, 0, 1.8, 6, 1.8); b.add(G.box, '#5d6775', 0, 12, 4.8, 9, 8, 2); b.add(G.cyl, '#8a5a32', 8, 13, 5, 1, 16, 1); b.add(G.box, '#5d6775', 8, 23, 5, 7, 6, 7); }
+}
+function manGeo(o, skin, kind) {
   const p = COL[o], b = Builder();
   b.add(G.cyl, p[1], 0, 11.5, 0, 5.2, 9, 5.2); b.add(G.ball, p[1], 0, 15.5, 0, 5.2, 3, 5.2);
   b.add(G.cyl, DARK, 0, 8, 0, 5.4, 1.8, 5.4); b.add(G.box, p[2], 0, 12, -5.5, 7, 7, 3.5);
@@ -122,6 +134,7 @@ function manGeo(o, skin) {
   for (const x of [-1.8, 1.8]) b.add(G.ball, '#2b1a05', x, 20.5, 4.7, .8, 1, .6);
   b.add(G.ball, '#ffd3a8', 0, 20, 0, 5, 5, 5);
   hat(b, skin, p);
+  gear(b, kind, p);
   b.add(G.box, DARK, 5, 12, 4, 2.5, 2.5, 13);
   return b.build();
 }
@@ -130,12 +143,22 @@ function legGeo(o) {   // perno sull'anca: l'origine e' in cima alla gamba
   b.add(G.cyl, p[2], 0, -3, 0, 2.1, 6.5, 2.1); b.add(G.box, DARK, 0, -6.4, 1.2, 4.2, 2.6, 6);
   return b.build();
 }
-function tankGeo(o) {
-  const p = COL[o], b = Builder();
-  for (const x of [-9, 9]) b.add(G.box, DARK, x, 4, 0, 6, 8, 28);
-  b.add(G.box, p[1], 0, 9, 0, 16, 8, 24);
-  b.add(G.cyl, p[0], 0, 15, -2, 8, 7, 8);
-  b.add(G.box, p[2], 0, 15, 11, 3.5, 3.5, 18);
+function tankGeo(o, kind) {
+  const p = COL[o], b = Builder(), STEEL = '#8d949e';
+  const big = kind === 'pesante' || kind === 'mammut', w = big ? 11 : 9;
+  for (const x of [-w, w]) b.add(G.box, DARK, x, 4, 0, 6, 8, big ? 32 : 28);
+  b.add(G.box, p[1], 0, 9, 0, w * 2 - 2, 8, big ? 27 : 24);
+  b.add(G.cyl, p[0], 0, 15, -2, big ? 10 : 8, big ? 9 : 7, big ? 10 : 8);
+  if (kind === 'doppio' || kind === 'mammut') { for (const x of [-3.2, 3.2]) b.add(G.box, p[2], x, 15.5, 13, 3.2, 3.2, 20); }
+  else b.add(G.box, p[2], 0, 15, kind === 'lampo' ? 14 : 11, kind === 'lampo' ? 2.4 : big ? 5 : 3.5, kind === 'lampo' ? 2.4 : big ? 5 : 3.5, kind === 'lampo' ? 24 : 18);
+  if (kind === 'corazzato' || big) for (const x of [-w - 3, w + 3]) b.add(G.box, STEEL, x, 7.5, 0, 1.6, 7, 26);
+  if (kind === 'lampo') { for (const x of [-6, 6]) b.add(G.box, '#ffd23f', x, 13.5, -5, 2, 1.4, 16); b.add(G.box, '#ffd23f', 0, 14, -13, 16, 1.6, 4); }
+  if (kind === 'pesante') { b.add(G.dome, STEEL, 0, 19, -2, 6, 5, 6); b.add(G.box, STEEL, 0, 8, 14.5, 20, 6, 3); }
+  if (kind === 'mammut') {
+    b.add(G.dome, GOLD, 0, 19, -2, 7, 6, 7);
+    for (const x of [-8, 8]) b.add(G.cone, '#fff3d6', x, 8, 18, 2.4, 11, 2.4, Math.PI / 2);
+    for (const x of [-w - 3, w + 3]) for (const z of [-9, 0, 9]) b.add(G.ball, GOLD, x + Math.sign(x), 8, z, 1.6, 1.6, 1.6);
+  }
   return b.build();
 }
 
@@ -230,12 +253,13 @@ export function createScene(canvas) {
   let spawned = 0;
 
   /* colore scelto in bottega: rifa omini, carri e strade del giocatore */
-  let skin = 'soldato';
-  function setPlayerColor(pal, look) {
+  let skin = 'soldato', manSize = 1, tankSize = 1;
+  function setPlayerColor(pal, look, man, tank) {
     COL[1] = pal; skin = look || 'soldato';
-    mans[1].geometry.dispose(); mans[1].geometry = manGeo(1, skin);
+    manSize = man ? man.size : 1; tankSize = tank ? tank.size : 1;
+    mans[1].geometry.dispose(); mans[1].geometry = manGeo(1, skin, man && man.id);
     legs[1].geometry.dispose(); legs[1].geometry = legGeo(1);
-    tanks[1].geometry.dispose(); tanks[1].geometry = tankGeo(1);
+    tanks[1].geometry.dispose(); tanks[1].geometry = tankGeo(1, tank && tank.id);
     roadMat[1].color.set(pal[0]);
     for (const w of towers) w.key = '';
   }
@@ -330,7 +354,8 @@ export function createScene(canvas) {
       // ognuno tiene la destra, con un piccolo scarto; escono ed entrano dalle torri in modo morbido
       const off = u.tank ? 2 : 3 + lane.get(u), grow = Math.max(0, Math.min(1, (u.d - 8) / 22, (len - u.d - 6) / 18));
       const phase = u.d * .42, bob = u.tank ? 0 : (1 - Math.cos(phase * 2)) * .8;
-      const size = (u.tank ? .7 + u.hp * .075 : 1.12) * (.35 + .65 * grow);
+      const kind = u.o !== 1 ? 1 : u.tank ? tankSize : manSize;
+      const size = (u.tank ? .7 + .3 * u.hp / u.max : 1.12) * kind * (.35 + .65 * grow);
       body.position.set(X(p.x) - dz / len * off, 1.5 + bob, Z(p.y) + dx / len * off);
       body.rotation.set(u.tank ? 0 : .1, Math.atan2(dx, dz), u.tank ? 0 : Math.sin(phase) * .06, 'YXZ');
       body.scale.setScalar(size); body.updateMatrix();
