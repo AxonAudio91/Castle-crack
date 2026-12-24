@@ -1,0 +1,5 @@
+build/
+chiave-firma/
+*.apk
+*.keystore
+node_modules/

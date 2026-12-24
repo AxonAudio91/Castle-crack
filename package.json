@@ -1,0 +1,17 @@
+{
+  "name": "torri",
+  "version": "1.0.0",
+  "description": "Piccolo gioco di strategia per Android: collega le torri, manda i tuoi omini e conquista la mappa. Senza pubblicità, senza internet, open source (MIT).",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "scena": "esbuild src/scene3d.js --bundle --minify --format=iife --global-name=Scene3D --target=es2017 --legal-comments=inline --outfile=www/scene3d.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "three": "^0.188.0"
+  }
+}
