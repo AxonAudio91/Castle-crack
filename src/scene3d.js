@@ -14,7 +14,8 @@ const THEME = {
   palude: { g: '#7d9c52', g2: '#72914a', edge: '#5f8f83', rock: '#59684a', leaf: ['#45603a', '#5d7a44'] },
   ciliegi: { g: '#a6da6e', g2: '#9bd163', edge: '#f7e0c0', rock: '#c98a86', leaf: ['#e77fa8', '#f7a9c6'] }
 };
-const X = v => v - 200, Z = v => v - 350;
+const FW = 520, FH = 1040;
+const X = v => v - FW / 2, Z = v => v - FH / 2;
 
 /* ---- forme unite in un'unica geometria colorata (pochi disegni = fluido) ---- */
 const G = {
@@ -151,14 +152,14 @@ function cactus(b, x, z, s) {
 function rand(seed) { let a = seed; return () => (a = (a * 16807) % 2147483647) / 2147483647; }
 function environment(theme, walls) {
   const th = THEME[theme], b = Builder(), r = rand(1234), group = new THREE.Group();
-  b.add(G.box, th.g, 0, -12, 0, 1600, 20, 2000);
-  for (let i = 0; i < 90; i++) b.add(G.cyl, th.g2, (r() - .5) * 700, -2 - r() * .4, (r() - .5) * 700, 12 + r() * 34, .5, 8 + r() * 18);
+  b.add(G.box, th.g, 0, -12, 0, 2200, 20, 2600);
+  for (let i = 0; i < 150; i++) b.add(G.cyl, th.g2, (r() - .5) * 850, -2 - r() * .4, (r() - .5) * (FH - 80), 12 + r() * 34, .5, 8 + r() * 18);
   for (const s of [-1, 1]) {           // le due sponde in alto e in basso
-    const edge = s < 0 ? -305 : 318;
+    const edge = s < 0 ? -FH / 2 + 30 : FH / 2 - 22;
     b.add(G.box, th.edge, 0, -1.5, edge + s * 600, 2400, 2, 1200);
-    for (let x = -520; x <= 520; x += 30) b.add(G.cyl, th.edge, x, -1.4, edge + Math.sin(x / 47) * 7, 24, 2.2, 14);
-    for (let i = 0; i < 46; i++) {
-      const x = (r() - .5) * 640, z = edge + s * (26 + r() * 190), k = r();
+    for (let x = -640; x <= 640; x += 30) b.add(G.cyl, th.edge, x, -1.4, edge + Math.sin(x / 47) * 7, 24, 2.2, 14);
+    for (let i = 0; i < 56; i++) {
+      const x = (r() - .5) * 760, z = edge + s * (26 + r() * 190), k = r();
       if (k < .45) { if (theme === 'deserto') cactus(b, x, z, .7 + r() * .6); else if (theme !== 'lava') tree(b, x, z, .8 + r() * .7, theme === 'neve', th.leaf); else b.add(G.rock, th.rock, x, 6, z, 10 + r() * 12, 9 + r() * 14, 10 + r() * 12, r(), r(), 0); }
       else if (k < .6) { b.add(G.box, '#c07a3c', x, 9, z, 18, 18, 18, 0, r(), 0); b.add(G.box, '#e09a55', x, 18.5, z, 13, 1.5, 13); }
       else if (k < .72) { b.add(G.tyre, '#2c3038', x, 4, z, 9, 9, 9, Math.PI / 2, 0, 0); b.add(G.tyre, '#2c3038', x, 11, z, 9, 9, 9, Math.PI / 2, 0, 0); }
@@ -184,8 +185,8 @@ function decor(theme, g) {
   const b = Builder(), r = rand(977 + g.towers.length * 31), th = THEME[theme];
   const tuft = { prato: '#6fb83c', neve: '#ffffff', lava: '#6b5570', deserto: '#d9ac5c', autunno: '#a98a2c', notte: '#2f574f', palude: '#5d7a3a', ciliegi: '#7fbf52' }[theme];
   const bloom = { prato: ['#ffffff', '#ffe14d'], ciliegi: ['#ff9ec4', '#ffffff'], autunno: ['#e8611a', '#ffc53d'], notte: ['#9ff5ff', '#d5b8ff'], palude: ['#d9f06a', '#ffffff'], lava: ['#ff8a1f', '#ffd23f'] }[theme];
-  for (let i = 0; i < 260; i++) {
-    const x = (r() - .5) * 460, z = -285 + r() * 580, k = r();
+  for (let i = 0; i < 380; i++) {
+    const x = (r() - .5) * 620, z = -FH / 2 + 55 + r() * (FH - 100), k = r();
     if (g.towers.some(t => Math.hypot(X(t.x) - x, Z(t.y) - z) < 46) || g.mines.some(m => Math.hypot(X(m.x) - x, Z(m.y) - z) < 16)) continue;
     if (k < .6) for (let j = -1; j <= 1; j++) b.add(G.cone, tuft, x + j * 2.6, 2.6 - Math.abs(j), z + (j ? 1 : 0), 1.4, 6 - Math.abs(j) * 2, 1.4, 0, 0, -j * .35);
     else if (k < .82 && bloom) { const c = bloom[i % 2]; b.add(G.ball, c, x, 2, z, 2.4, 1.2, 2.4); b.add(G.ball, c, x + 5, 1.6, z + 3, 1.8, 1, 1.8); }
@@ -203,7 +204,7 @@ export function createScene(canvas) {
   scene.add(new THREE.HemisphereLight('#ffffff', '#8a8f9c', 2.0));
   const sun = new THREE.DirectionalLight('#fff4de', 1.5);
   sun.position.set(-260, 620, 220); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024);
-  Object.assign(sun.shadow.camera, { left: -360, right: 360, top: 460, bottom: -460, near: 100, far: 1500 });
+  Object.assign(sun.shadow.camera, { left: -420, right: 420, top: 640, bottom: -640, near: 100, far: 1900 });
   scene.add(sun);
 
   const units = [], mans = [], tanks = [], legs = [], MAX = 400;
@@ -277,7 +278,7 @@ export function createScene(canvas) {
         if (t.o) {
           w.range = new THREE.Group();
           const d = flat(discGeo, '#ffffff', .14), r = flat(ringGeo, COL[t.o][0], .9);
-          d.scale.set(95, 95, 1); r.scale.set(98, 98, 1); d.position.y = .6; r.position.y = .9; w.range.add(d, r); w.holder.add(w.range);
+          d.scale.set(120, 120, 1); r.scale.set(123, 123, 1); d.position.y = .6; r.position.y = .9; w.range.add(d, r); w.holder.add(w.range);
         }
       }
       if (w.key) w.pop = 0;
@@ -385,7 +386,7 @@ export function createScene(canvas) {
     renderer.setPixelRatio(Math.min(ratio, dpr)); renderer.setSize(w, h);
     cam.aspect = w / h; cam.clearViewOffset();
     const elev = 47 * Math.PI / 180;
-    const pts = [[24, 80, 80], [376, 80, 80], [24, 640, 0], [376, 640, 0]];
+    const pts = [[28, 100, 80], [FW - 28, 100, 80], [28, FH - 80, 0], [FW - 28, FH - 80, 0]];
     let lo = 500, hi = 5000, box;
     for (let i = 0; i < 28; i++) {
       const d = (lo + hi) / 2;
@@ -401,7 +402,7 @@ export function createScene(canvas) {
   function unproject(px, py) {
     ray.setFromCamera(new THREE.Vector2(px / vw * 2 - 1, 1 - py / vh * 2), cam);
     ray.ray.intersectPlane(ground, hit);
-    return { x: hit.x + 200, y: hit.z + 350 };
+    return { x: hit.x + FW / 2, y: hit.z + FH / 2 };
   }
   function render(dt, time, tier) {
     if (!game) return;

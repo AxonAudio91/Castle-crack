@@ -234,13 +234,13 @@
     x.restore();
   }
   const current = () => Math.min(save.max, unlocked());
-  const stars = () => game.time < 40 + level ? 3 : game.time < 80 + level * 2 ? 2 : 1;
+  const stars = () => game.time < 70 + Math.min(level, 80) ? 3 : game.time < 140 + Math.min(level, 80) * 2 ? 2 : 1;
 
   function menuBg() {
     x.fillStyle = 'rgba(29,53,80,.93)'; x.fillRect(-OX / S, -OY / S, VW / S, VH / S);
   }
   const demo = new Game({ theme: 'prato', ai: 999, mines: [], walls: [], towers: [
-    { x: 80, y: 420, o: 2, n: 12, type: 't' }, { x: 320, y: 420, o: 3, n: 12, type: 'f' }, { x: 200, y: 390, o: 1, n: 40, type: 't' }] }, 3);
+    { x: 130, y: 610, o: 2, n: 12, type: 't' }, { x: 390, y: 610, o: 3, n: 12, type: 'f' }, { x: 260, y: 570, o: 1, n: 40, type: 't' }] }, 3);
   let demoOn = false;
   function home() {
     if (!demoOn) { demoOn = true; demo.link(2, 0); demo.link(2, 1); scene.load(demo, 'prato'); }

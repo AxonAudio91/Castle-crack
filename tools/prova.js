@@ -10,7 +10,7 @@ const MAX = { troops: 10, grow: 0.3, speed: 0.3 };
 function play(level, salt, seed, bonus) {
   const g = new TC.Game(TC.levelDef(level, salt), seed, bonus);
   let t = 0;
-  while (!g.over && g.time < 240) {
+  while (!g.over && g.time < 300) {
     g.step(1 / 20); g.events.length = 0;
     t += 1 / 20;
     if (t >= 0.9) { t = 0; g.think(1); }
@@ -31,7 +31,7 @@ if (process.argv[2] === 'unisci') {
 } else {
   const [part, parts, out] = [+process.argv[2] || 0, +process.argv[3] || 1, process.argv[4] || 'prova.json'];
   const salts = {}, fail = []; let done = 0;
-  for (let l = 81 + part; l <= TC.LEVELS; l += parts) {
+  for (let l = 4 + part; l <= TC.LEVELS; l += parts) {
     let s = 0;
     while (s < 120 && !(wins(l, s, {}, 1) && wins(l, s, MAX, 1))) s++;
     if (s === 120) fail.push(l); else if (s) salts[l] = s;
