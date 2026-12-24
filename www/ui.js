@@ -503,7 +503,7 @@
       const r = game.link(drag.from, drag.over);
       if (r !== 'ok') {
         sound('no');
-        hint = r === 'muro' ? 'Un ostacolo blocca la strada' : r === 'pieno' ? 'Troppe strade: taglia una o fai crescere la torre' : r === 'esiste' ? 'Strada già aperta' : '';
+        hint = r === 'muro' ? 'Un ostacolo blocca la strada' : r === 'edificio' ? 'C\'è un edificio in mezzo' : r === 'pieno' ? 'Troppe strade: taglia una o fai crescere la torre' : r === 'esiste' ? 'Strada già aperta' : '';
         hintT = hint ? 2.5 : 0;
       }
     }

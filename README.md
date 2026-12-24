@@ -13,7 +13,7 @@ Dopo la prima apertura funziona anche senza internet.
 - Trascina da una tua torre a un'altra per aprire una strada.
 - Passa il dito attraverso una strada per tagliarla.
 - Con 10 omini una torre apre 2 strade, con 30 ne apre 3.
-- Fabbriche: mandano carri armati. Cannoni: colpiscono i nemici vicini. Occhio a mine e ostacoli.
+- Fabbriche: mandano carri armati. Cannoni: colpiscono i nemici vicini. Mine, ostacoli ed edifici bloccano le strade.
 
 ## Ogni settimana
 Tutto si sblocca in base alla data del telefono, senza internet e senza aggiornare l'app:
