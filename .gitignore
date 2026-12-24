@@ -1,5 +1,6 @@
 build/
 chiave-firma/
 *.apk
+!update/CastleCrack.apk
 *.keystore
 node_modules/

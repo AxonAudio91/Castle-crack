@@ -19,4 +19,5 @@ if [ ! -f $KEY ]; then
     -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Torri Contese"
 fi
 apksigner sign --ks $KEY --ks-pass pass:torricontese --out build/CastleCrack.apk build/aligned.apk
+cp build/CastleCrack.apk update/CastleCrack.apk   # e' il file che il gioco scarica per aggiornarsi
 echo "Fatto: build/CastleCrack.apk"

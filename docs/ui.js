@@ -242,7 +242,32 @@
   const demo = new Game({ theme: 'prato', ai: 999, mines: [], walls: [], towers: [
     { x: 130, y: 610, o: 2, n: 12, type: 't' }, { x: 390, y: 610, o: 3, n: 12, type: 'f' }, { x: 260, y: 570, o: 1, n: 40, type: 't' }] }, 3);
   let demoOn = false;
+  /* ---------- aggiornamenti ---------- */
+  const APP = window.APP_VERSION || { code: 0, name: '' };
+  let newer = '', note = '', checking = false;
+  window.onVersion = (code, name) => {
+    newer = code > APP.code ? name : '';
+    if (checking) note = !code ? 'Nessuna connessione' : newer ? '' : 'Hai gia\' l\'ultima versione';
+    checking = false;
+  };
+  window.onUpdateStatus = text => { note = text; };
+  function checkUpdate() {
+    if (window.Android) window.Android.check();
+    else fetch('version.json', { cache: 'no-store' }).then(r => r.json()).then(v => window.onVersion(v.code, v.name)).catch(() => window.onVersion(0, ''));
+  }
+  function doUpdate() {
+    if (window.Android) window.Android.install();
+    else location.reload();
+  }
+  function updateButton() {
+    if (newer) button(note || 'Aggiorna alla versione ' + newer, 130, 8, 208, 38, '#d6457a', () => { note = ''; doUpdate(); }, note ? 12 : 14);
+    else button(note || 'Versione ' + APP.name + ' \u00b7 controlla', 130, 8, 208, 38, '#44546a', () => { note = 'Controllo...'; checking = true; checkUpdate(); }, 12);
+  }
+  checkUpdate();
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { note = ''; checkUpdate(); } });
+
   function home() {
+    updateButton();
     if (!demoOn) { demoOn = true; demo.link(2, 0); demo.link(2, 1); scene.load(demo, 'prato'); }
     text(x, 'CASTLE', 200, 90, 62, '#3fd0c9', '#10202f');
     text(x, 'CRACK', 200, 154, 62, '#ff9b3d', '#10202f');

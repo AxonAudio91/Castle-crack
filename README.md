@@ -36,3 +36,12 @@ Monete a ogni vittoria, un baule ogni 5 livelli, un regalo al giorno. In Bottega
 ## Firma
 La chiave in `chiave-firma/` non è nel repository e non va pubblicata. Per aggiornare l'app senza
 disinstallarla serve sempre la stessa chiave.
+
+## Aggiornamenti e salvataggi
+
+Dalla versione 3.4 il gioco si aggiorna da solo: nella schermata iniziale compare il pulsante "Aggiorna".
+La prima volta Android chiede il permesso di installare app da Castle Crack: va concesso.
+I progressi restano salvati: non serve disinstallare.
+
+Per chi pubblica una versione: alzare versionCode in AndroidManifest.xml, eseguire `./build.sh`
+e fare il push della cartella `update/`. L'APK va firmato sempre con la stessa chiave.
