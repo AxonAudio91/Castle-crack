@@ -5,6 +5,10 @@ Offline, senza pubblicità, senza acquisti, open source (MIT).
 
 **Scarica l'APK** dalla pagina [Releases](../../releases/latest) (Android 6 o successivo).
 
+## iPhone
+Apri **https://axonaudio91.github.io/Castle-crack/** in Safari, poi **Condividi → Aggiungi alla schermata Home**.
+Dopo la prima apertura funziona anche senza internet.
+
 ## Come si gioca
 - Trascina da una tua torre a un'altra per aprire una strada.
 - Passa il dito attraverso una strada per tagliarla.
@@ -26,7 +30,7 @@ Monete a ogni vittoria, un baule ogni 5 livelli, un regalo al giorno. In Bottega
 - `www/` il gioco (HTML + JavaScript, gira anche in un browser)
 - `src/scene3d.js` la grafica 3D (three.js, licenza MIT): dopo una modifica `npm install && npm run scena`
 - `java/`, `AndroidManifest.xml`, `res/` l'involucro Android
-- `build.sh` crea l'APK
+- `build.sh` crea l'APK e la versione web in `docs/` (GitHub Pages); `web/` contiene i file solo web
 - `tools/prova.js` un giocatore automatico che controlla che i livelli siano vincibili
 
 ## Firma

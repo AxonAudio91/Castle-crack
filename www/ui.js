@@ -84,7 +84,10 @@
     D = Math.min(2.5, window.devicePixelRatio || 1);
     VW = window.innerWidth; VH = window.innerHeight;
     cv.width = VW * D; cv.height = VH * D; cv.style.width = VW + 'px'; cv.style.height = VH + 'px';
-    S = Math.min(VW / W, VH / (H + 66)); OX = (VW - W * S) / 2; OY = (VH - H * S) / 2 + 26 * S;
+    // margini per tacca e barra di iPhone
+    const safe = getComputedStyle(document.getElementById('safe'));
+    const st = parseFloat(safe.paddingTop) || 0, sb = parseFloat(safe.paddingBottom) || 0, free = VH - st - sb;
+    S = Math.min(VW / W, free / (H + 66)); OX = (VW - W * S) / 2; OY = st + (free - H * S) / 2 + 26 * S;
     scene.resize(VW, VH, D, Math.max(OY + Math.max(-OY / S + 30, -20) * S + 46 * S, 0));
   }
   window.addEventListener('resize', resize);
@@ -482,6 +485,8 @@
     drag = null;
   };
   cv.addEventListener('pointerup', up);
+  // Safari riattiva l'audio solo al rilascio del dito
+  document.addEventListener('touchend', () => { if (ac && ac.state !== 'running') ac.resume(); });
   cv.addEventListener('pointercancel', () => drag = null);
   document.addEventListener('visibilitychange', () => { if (document.hidden) { if (screen === 'play') paused = true; if (ac) ac.suspend(); } });
 

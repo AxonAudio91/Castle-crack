@@ -5,6 +5,7 @@ set -e
 cd "$(dirname "$0")"
 JAR=${ANDROID_JAR:-/usr/lib/android-sdk/platforms/android-23/android.jar}
 # scene3d.js si rigenera da src/ (serve Node): npm install && npm run scena
+python3 tools/web.py   # versione web/iPhone in docs/
 rm -rf build && mkdir -p build/classes
 javac -nowarn --release 8 -classpath "$JAR" -d build/classes java/it/torri/contese/*.java
 dalvik-exchange --dex --output=build/classes.dex build/classes

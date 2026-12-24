@@ -1,5 +1,5 @@
 import cairo
-S=192; c=cairo.ImageSurface(cairo.FORMAT_ARGB32,S,S); x=cairo.Context(c)
+S=192; c=cairo.RecordingSurface(cairo.CONTENT_COLOR_ALPHA, cairo.Rectangle(0,0,S,S)); x=cairo.Context(c)
 def col(h): x.set_source_rgb(*[int(h[i:i+2],16)/255 for i in (0,2,4)])
 def poly(pts,h):
     x.move_to(*pts[0])
@@ -14,4 +14,10 @@ def tower(a,b,s,m,d):
     oval(a,b-52*s,32*s,10*s,d); poly([(a-30*s,b-56*s),(a,b-104*s),(a+30*s,b-56*s)],m)
     rect(a-7*s,b-22*s,14*s,22*s,d)
 tower(46,150,0.72,'ff9b3d','a9520c'); tower(146,150,0.72,'b57bf0','62339a'); tower(96,168,1.25,'3fd0c9','12736f')
-c.write_to_png('res/mipmap-xxxhdpi/icon.png')
+def png(n, path):
+    o = cairo.ImageSurface(cairo.FORMAT_ARGB32, n, n); y = cairo.Context(o)
+    y.scale(n / S, n / S); y.set_source_surface(c, 0, 0); y.paint(); o.write_to_png(path)
+png(192, 'res/mipmap-xxxhdpi/icon.png')
+import os
+os.makedirs('web', exist_ok=True)
+for n in (180, 192, 512): png(n, f'web/icona-{n}.png')
