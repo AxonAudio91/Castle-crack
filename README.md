@@ -41,6 +41,8 @@ disinstallarla serve sempre la stessa chiave.
 
 Vincendo i livelli si sbloccano 6 soldati e 5 carri armati più forti (Bottega → Esercito).
 Anche i nemici si rinforzano, ma meno di te.
+Con le monete si potenziano forza, resistenza e velocità di soldati e carri (Bottega → Potenzia).
+Le torri al MAX mandano truppe più fitte e veloci, e chi le raggiunge le attraversa e prosegue.
 
 ## Aggiornamenti e salvataggi
 

@@ -1,5 +1,6 @@
 /* Castle Crack - scena 3D (three.js). Licenza MIT. */
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 
 const COL = [
   ['#c3c9d1', '#9aa2ac', '#737b85'], ['#3fd6cf', '#1ea8a2', '#12736f'],
@@ -37,7 +38,12 @@ function Builder() {
       const n = g.index ? g.toNonIndexed() : g.clone();
       n.applyMatrix4(tmp.matrix); color.set(c);
       const p = n.attributes.position.array, q = n.attributes.normal.array;
-      for (let i = 0; i < p.length; i += 3) { pos.push(p[i], p[i + 1], p[i + 2]); nor.push(q[i], q[i + 1], q[i + 2]); col.push(color.r, color.g, color.b); }
+      let y0 = 1e9, y1 = -1e9;
+      for (let i = 1; i < p.length; i += 3) { y0 = Math.min(y0, p[i]); y1 = Math.max(y1, p[i]); }
+      for (let i = 0; i < p.length; i += 3) {   // ogni pezzo e' un po' piu' scuro in basso
+        const k = .8 + .26 * (y1 > y0 ? (p[i + 1] - y0) / (y1 - y0) : 1);
+        pos.push(p[i], p[i + 1], p[i + 2]); nor.push(q[i], q[i + 1], q[i + 2]); col.push(color.r * k, color.g * k, color.b * k);
+      }
       n.dispose();
     },
     build() {
@@ -45,60 +51,123 @@ function Builder() {
       b.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
       b.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
       b.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+      // normali medie per punto: servono al contorno, cosi' non si apre sugli spigoli
+      const sum = new Map(), keys = [];
+      for (let i = 0; i < pos.length; i += 3) {
+        const key = Math.round(pos[i] * 20) + ',' + Math.round(pos[i + 1] * 20) + ',' + Math.round(pos[i + 2] * 20);
+        keys.push(key);
+        const a = sum.get(key) || [0, 0, 0]; a[0] += nor[i]; a[1] += nor[i + 1]; a[2] += nor[i + 2]; sum.set(key, a);
+      }
+      const on = [];
+      for (const key of keys) { const a = sum.get(key), l = Math.hypot(a[0], a[1], a[2]) || 1; on.push(a[0] / l, a[1] / l, a[2] / l); }
+      b.setAttribute('onormal', new THREE.Float32BufferAttribute(on, 3));
       return b;
     }
   };
 }
-const MAT = new THREE.MeshLambertMaterial({ vertexColors: true });
+const MAT = new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 22, specular: '#2a2a2a' });
 function mesh(b, cast) { const m = new THREE.Mesh(b.build(), MAT); m.castShadow = cast !== false; m.receiveShadow = true; return m; }
+/* contorno scuro (guscio rovesciato), come nei giochi a cartoni */
+function outlineMat(thick) {
+  const m = new THREE.MeshBasicMaterial({ color: '#1c2433', side: THREE.BackSide });
+  m.onBeforeCompile = sh => {
+    sh.vertexShader = 'attribute vec3 onormal;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed += onormal * ' + thick.toFixed(2) + ';');
+  };
+  m.customProgramCacheKey = () => 'contorno' + thick;
+  return m;
+}
+const LINE = outlineMat(.9), LINE_UNIT = outlineMat(.42);
+const lines = [];
+function outlined(m) { const o = new THREE.Mesh(m.geometry, LINE); o.userData.line = true; m.add(o); return m; }
+
+/* ---- forme arrotondate ---- */
+const boxes = new Map();
+function rbox(w, h, d, r) {
+  const key = [w, h, d, r].join();
+  if (!boxes.has(key)) boxes.set(key, new RoundedBoxGeometry(w, h, d, 2, Math.min(r, w / 2.1, h / 2.1, d / 2.1)));
+  return boxes.get(key);
+}
+const lathe = (pts, seg) => new THREE.LatheGeometry(pts.map(v => new THREE.Vector2(v[0], v[1])), seg || 24);
+const capsule = (r, len) => new THREE.CapsuleGeometry(r, len, 3, 10);
+const ARCH = new THREE.CylinderGeometry(1, 1, 1, 14, 1, false, -Math.PI / 2, Math.PI).rotateX(-Math.PI / 2);
 
 /* ---- modelli ---- */
+const GOLD = '#ffd23f';
 const STONE = '#f1ebdf', STONE2 = '#cfc6b4', DARK = '#3d434d';
+const WOOD = '#8a5a34', WOOD2 = '#6b4226', NIGHT = '#2b3242', GLOW = '#ffdf8a';
+/* apertura ad arco, rivolta verso l'angolo a */
+function arch(b, a, r, y, w, h, fill) {
+  const s = Math.sin(a), c = Math.cos(a), at = d => [s * (r + d), c * (r + d)];
+  let [x, z] = at(0);
+  b.add(G.box, STONE2, x, y + h / 2, z, w + 3, h, 2.4, 0, a, 0); b.add(ARCH, STONE2, x, y + h, z, w / 2 + 1.5, w / 2 + 1.5, 2.4, 0, a, 0);
+  [x, z] = at(.8);
+  b.add(G.box, fill, x, y + h / 2, z, w, h, 1.8, 0, a, 0); b.add(ARCH, fill, x, y + h, z, w / 2, w / 2, 1.8, 0, a, 0);
+  [x, z] = at(1.6);
+  b.add(rbox(w + 5, 2, 3, .8), STONE, x, y, z, 1, 1, 1, 0, a, 0);
+}
+function merlons(b, r, y, n, c) {
+  for (let i = 0; i < n; i++) { const a = (i + .5) * Math.PI * 2 / n; b.add(rbox(7, 8, 5, 1.4), c, Math.sin(a) * r, y + 3.5, Math.cos(a) * r, 1, 1, 1, 0, a, 0); }
+}
 function towerModel(o, type, level) {
   const p = COL[o], b = Builder();
   let h;
-  b.add(G.oct, p[1], 0, 3, 0, 33, 6, 33);
+  // basamento di pietra con bordo colorato
+  b.add(lathe([[0, 0], [36, 0], [36, 3], [33, 5.5], [0, 5.5]], 12), STONE2, 0, 0, 0, 1, 1, 1);
+  b.add(lathe([[0, 5], [31, 5], [31, 7.5], [29, 8.5], [0, 8.5]], 12), p[1], 0, 0, 0, 1, 1, 1);
   if (type === 'f') {
-    b.add(G.box, STONE, 0, 19, 0, 48, 28, 40);
-    b.add(G.box, p[1], 0, 36, 0, 54, 7, 46);
-    b.add(G.box, p[0], -6, 44, 0, 36, 10, 36);
-    b.add(G.box, DARK, 0, 15, 21, 22, 20, 2);
-    for (const dx of [8, 19]) { b.add(G.cyl, DARK, dx, 58, -11, 5, 36, 5); b.add(G.cyl, p[2], dx, 75, -11, 6, 4, 6); }
-    h = 62;
-  } else if (type === 'a') {
-    b.add(G.oct, STONE, 0, 17, 0, 22, 24, 22);
-    b.add(G.oct, p[1], 0, 32, 0, 27, 8, 27);
-    for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4 + Math.PI / 8; b.add(G.box, p[0], Math.cos(a) * 22, 39, Math.sin(a) * 22, 8, 7, 8, 0, -a, 0); }
-    h = 52;
-  } else {
-    let y = 6;
-    for (let i = 0; i < level; i++) {
-      const r = 22 - i * 1.5;
-      b.add(G.cyl, STONE, 0, y + 11, 0, r, 22, r);
-      for (const a of [-.55, .55]) b.add(G.box, DARK, Math.sin(a) * r, y + 12, Math.cos(a) * r, 4.5, 10, 3, 0, a, 0);
-      b.add(G.cyl, STONE2, 0, y + 1.5, 0, r + 1.5, 3, r + 1.5);
-      b.add(G.cyl, p[1], 0, y + 25, 0, r + 5, 6, r + 5);
-      b.add(G.cyl, p[0], 0, y + 28.6, 0, r + 4, 1.6, r + 4);
-      for (const a of [-.55, .55]) b.add(G.box, STONE2, Math.sin(a) * (r + .6), y + 6, Math.cos(a) * (r + .6), 7, 2, 3, 0, a, 0);
-      y += 28;
+    b.add(rbox(48, 28, 40, 3), STONE, 0, 21, 0, 1, 1, 1);
+    for (const x of [-24, 24]) for (const z of [-20, 20]) b.add(rbox(8, 32, 8, 2), STONE2, x, 23, z, 1, 1, 1);
+    // tetto a falde
+    b.add(rbox(54, 4, 46, 1.6), p[2], 0, 36.5, 0, 1, 1, 1);
+    const roof = new THREE.CylinderGeometry(1, 1, 1, 3, 1).rotateZ(Math.PI / 2).rotateX(-Math.PI / 2);
+    b.add(roof, p[0], 0, 43, 0, 50, 13, 24); b.add(rbox(52, 3, 4, 1.2), p[2], 0, 56, 0, 1, 1, 1);
+    arch(b, 0, 20, 7, 19, 12, WOOD);
+    for (const x of [-17, 17]) b.add(rbox(8, 9, 2, 1), GLOW, x, 24, 20.4, 1, 1, 1);
+    b.add(G.tyre, GOLD, 0, 33, 21.5, 3.6, 3.6, 2.2);
+    for (const dx of [7, 19]) {
+      b.add(lathe([[0, 0], [5.6, 0], [4.6, 34], [0, 34]], 14), '#a4503c', dx, 38, -13, 1, 1, 1);
+      b.add(G.cyl, STONE, dx, 72, -13, 6, 4, 6); b.add(G.cyl, NIGHT, dx, 74.2, -13, 3.8, 1, 3.8);
     }
-    const r = 22 - level * 1.5;
-    for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; b.add(G.box, STONE, Math.cos(a) * (r + 2), y + 2, Math.sin(a) * (r + 2), 7, 8, 7, 0, -a, 0); }
-    b.add(G.cone, p[0], 0, y + 13, 0, r - 2, 24, r - 2);
-    b.add(G.cyl, '#6b5140', 0, y + 30, 0, 1.2, 14, 1.2);
-    b.add(G.ball, '#ffd23f', 0, y + 37.5, 0, 2.2, 2.2, 2.2);
-    b.add(G.box, p[2], 0, 15, 22, 11, 18, 3);
-    h = y + 28;
+    h = 68;
+  } else if (type === 'a') {
+    b.add(lathe([[0, 8], [27, 8], [22, 17], [21, 30], [26, 34], [0, 34]], 16), STONE, 0, 0, 0, 1, 1, 1);
+    b.add(lathe([[0, 34], [28, 34], [28, 39], [0, 39]], 16), p[1], 0, 0, 0, 1, 1, 1);
+    merlons(b, 24.5, 38, 9, STONE);
+    for (let i = 0; i < 4; i++) arch(b, i * Math.PI / 2 + Math.PI / 4, 20.5, 15, 7, 7, NIGHT);
+    h = 54;
+  } else {
+    let y = 8;
+    for (let i = 0; i < level; i++) {
+      const r = 22 - i * 2;
+      b.add(lathe([[0, 0], [r + 2.5, 0], [r + .5, 4], [r - .5, 21], [r + 1.5, 24], [0, 24]]), STONE, 0, y, 0, 1, 1, 1);
+      // qualche blocco di pietra in rilievo
+      for (let k = 0; k < 7; k++) { const a = k * 2.39 + i, hh = 5 + (k * 7) % 15; b.add(rbox(6, 3.2, 2, .9), STONE2, Math.sin(a) * (r + .1), y + hh, Math.cos(a) * (r + .1), 1, 1, 1, 0, a, 0); }
+      if (i === 0) arch(b, 0, r - .4, y, 10, 11, WOOD);
+      for (const a of i === 0 ? [-.95, .95] : [-.6, .6]) arch(b, a, r - 1, y + 8, 5, 6, i % 2 ? GLOW : NIGHT);
+      b.add(lathe([[0, 23], [r + 4, 23], [r + 5.5, 25], [r + 5.5, 29], [r + 3.5, 30.5], [0, 30.5]]), p[1], 0, y, 0, 1, 1, 1);
+      b.add(G.cyl, p[0], 0, y + 30.8, 0, r + 2.6, 1.2, r + 2.6);
+      y += 29;
+    }
+    const r = 22 - level * 2 + 2;
+    merlons(b, r + 3, y + 1, 10, STONE);
+    b.add(G.cyl, STONE2, 0, y + 5, 0, r - 2.5, 8, r - 2.5);
+    // tetto a cono con la punta curva
+    b.add(lathe([[0, 0], [r + 1.5, 0], [r + 2, 2], [r - 3, 6], [r * .48, 15], [r * .2, 24], [0, 30]]), p[0], 0, y + 8, 0, 1, 1, 1);
+    b.add(G.cyl, p[2], 0, y + 9.2, 0, r + 1.4, 1.8, r + 1.4);
+    b.add(G.cyl, WOOD2, 0, y + 42, 0, 1, 12, 1);
+    b.add(G.ball, GOLD, 0, y + 37.5, 0, 2.6, 2.6, 2.6); b.add(G.ball, GOLD, 0, y + 48.5, 0, 1.8, 1.8, 1.8);
+    h = y + 34;
   }
-  const m = mesh(b); m.userData.h = h * .9;
-  if (type === 't') {
-    const f = Builder(); f.add(G.box, p[0], 5, 0, 0, 9, 9, 1.4); f.add(G.box, p[1], 12, -.6, 0, 6, 6.5, 1.4);
-    const flag = mesh(f); flag.position.y = h + 5; m.add(flag); m.userData.flag = flag;
+  const m = outlined(mesh(b)); m.userData.h = h + 12;
+  if (type === 't') {   // bandiera a coda di rondine
+    const f = Builder();
+    const cloth = new THREE.ExtrudeGeometry(new THREE.Shape([[0, 0], [17, 0], [12, 5], [17, 10], [0, 10]].map(v => new THREE.Vector2(v[0], v[1]))), { depth: 1.2, bevelEnabled: false });
+    f.add(cloth, p[0], 1, -5, -.6, 1, 1, 1); f.add(G.ball, '#ffffff', 7, 0, 0, 2.2, 2.2, 1.2);
+    const flag = outlined(mesh(f)); flag.position.y = h + 8; m.add(flag); m.userData.flag = flag;
   }
   return m;
 }
 /* copricapi delle skin (solo per i tuoi omini) */
-const GOLD = '#ffd23f';
 function hat(b, skin, p) {
   if (skin === 'cavaliere') { b.add(G.dome, '#c9d0da', 0, 21, 0, 6.4, 7, 6.4); b.add(G.box, '#e23b4a', 0, 29, -1, 2, 6, 9); b.add(G.box, DARK, 0, 20, 5, 7, 2, 1.5); }
   else if (skin === 'mago') { b.add(G.cyl, p[2], 0, 23.5, 0, 8, 1.5, 8); b.add(G.cone, p[1], 0, 31, 0, 5.5, 15, 5.5); b.add(G.ball, GOLD, 0, 39, 0, 2, 2, 2); }
@@ -124,40 +193,73 @@ function gear(b, kind, p) {
   else if (kind === 'granatiere') { for (let i = -1; i <= 1; i++) b.add(G.ball, '#2f5d33', i * 3.6, 9, 5.4, 2, 2.3, 2); b.add(G.box, '#6b4a2b', 0, 14, -8, 9, 11, 5); }
   else if (kind === 'paladino') { shield('#f4f7fb'); pads(GOLD); b.add(G.box, GOLD, 0, 13, 4.6, 7, 6, 1.6); }
   else if (kind === 'campione') { shield(GOLD); pads(GOLD); b.add(G.box, '#d9303e', 0, 11, -8, 11, 14, 1.6); b.add(G.cone, GOLD, 7.5, 24, 5, 2, 11, 2); }
-  else if (kind === 'titano') { pads('#5d6775'); for (const s of [-1, 1]) b.add(G.cone, '#f4f7fb', s * 8, 20, 0, 1.8, 6, 1.8); b.add(G.box, '#5d6775', 0, 12, 4.8, 9, 8, 2); b.add(G.cyl, '#8a5a32', 8, 13, 5, 1, 16, 1); b.add(G.box, '#5d6775', 8, 23, 5, 7, 6, 7); }
+  else if (kind === 'titano') { pads('#e3e8f0'); for (const s of [-1, 1]) b.add(G.cone, '#f4f7fb', s * 8, 20, 0, 1.8, 6, 1.8); b.add(G.box, '#e3e8f0', 0, 12, 4.8, 8, 7, 2); b.add(G.cyl, '#8a5a32', 8, 13, 5, 1, 16, 1); b.add(rbox(6.5, 5.5, 6.5, 1.4), '#aeb8c6', 8, 23, 5, 1, 1, 1); }
 }
+const SKIN = '#ffd3a8', STEEL = '#dfe5ee';
 function manGeo(o, skin, kind) {
   const p = COL[o], b = Builder();
-  b.add(G.cyl, p[1], 0, 11.5, 0, 5.2, 9, 5.2); b.add(G.ball, p[1], 0, 15.5, 0, 5.2, 3, 5.2);
-  b.add(G.cyl, DARK, 0, 8, 0, 5.4, 1.8, 5.4); b.add(G.box, p[2], 0, 12, -5.5, 7, 7, 3.5);
-  for (const x of [-6, 6]) { b.add(G.cyl, p[1], x, 12.5, 1.5, 1.8, 7, 1.8, -.6); b.add(G.ball, '#ffd3a8', x, 10, 3.5, 1.9, 1.9, 1.9); }
-  for (const x of [-1.8, 1.8]) b.add(G.ball, '#2b1a05', x, 20.5, 4.7, .8, 1, .6);
-  b.add(G.ball, '#ffd3a8', 0, 20, 0, 5, 5, 5);
-  hat(b, skin, p);
+  // tunica, cintura, fibbia
+  b.add(lathe([[0, 6.6], [6, 6.8], [5.2, 9.5], [4.7, 12.5], [4.3, 15], [2.6, 16.4], [0, 16.6]], 12), p[1], 0, 0, 0, 1, 1, 1);
+  b.add(G.cyl, WOOD2, 0, 9.6, 0, 5.35, 1.7, 5.35); b.add(rbox(3, 2.4, 1.2, .5), GOLD, 0, 9.6, 5.3, 1, 1, 1);
+  b.add(rbox(5, 4.6, 1.2, .6), p[0], 0, 13, 4.3, 1, 1, 1);
+  for (const x of [-6, 6]) {   // spalle, braccia, mani
+    b.add(G.ball, p[0], x * .9, 14.6, 0, 2.5, 2.2, 2.5);
+    b.add(capsule(1.6, 4), p[1], x, 12.4, 1.3, 1, 1, 1, -.6);
+    b.add(G.ball, SKIN, x, 9.9, 3.3, 1.9, 1.9, 1.9);
+  }
+  // testa con occhi e guance
+  b.add(G.ball, SKIN, 0, 20.3, 0, 5.4, 5.2, 5.2);
+  for (const x of [-1.9, 1.9]) { b.add(G.ball, '#ffffff', x, 20.6, 4.5, 1.35, 1.6, .9); b.add(G.ball, '#2b1a05', x, 20.5, 5.2, .75, .95, .5); b.add(G.ball, '#ff9c8a', x * 1.8, 18.6, 4, .9, .7, .6); }
+  if (skin === 'soldato') {   // elmo con cimiero
+    b.add(lathe([[0, 6.8], [4.2, 5.6], [6, 3], [6.3, 0], [0, 0]], 14), p[0], 0, 21.6, -.3, 1, 1, 1);
+    b.add(G.cyl, STEEL, 0, 22, -.3, 6.7, 1.3, 6.7);
+    b.add(rbox(1.6, 4.5, 8, .7), p[2], 0, 28.6, -.8, 1, 1, 1); b.add(G.ball, GOLD, 0, 28.6, 0, 1.3, 1.3, 1.3);
+  } else hat(b, skin, p);
   gear(b, kind, p);
-  b.add(G.box, DARK, 5, 12, 4, 2.5, 2.5, 13);
+  if (kind !== 'lanciere' && kind !== 'titano') {   // spada
+    b.add(G.cyl, WOOD2, 6, 9.6, 4.6, .8, 3, .8, .5); b.add(rbox(4.6, 1.1, 1.4, .4), GOLD, 6, 11.3, 5.5, 1, 1, 1, .5);
+    b.add(rbox(1.7, 10, .8, .3), STEEL, 6, 16.2, 8.1, 1, 1, 1, .5); b.add(G.cone, STEEL, 6, 21.7, 11.1, .85, 2.4, .5, .5);
+  }
   return b.build();
 }
 function legGeo(o) {   // perno sull'anca: l'origine e' in cima alla gamba
   const p = COL[o], b = Builder();
-  b.add(G.cyl, p[2], 0, -3, 0, 2.1, 6.5, 2.1); b.add(G.box, DARK, 0, -6.4, 1.2, 4.2, 2.6, 6);
+  b.add(capsule(2, 3), p[2], 0, -2.6, 0, 1, 1, 1); b.add(rbox(4.6, 3, 6.6, 1.3), '#4a3527', 0, -6.2, 1.2, 1, 1, 1);
   return b.build();
 }
+/* ---- carri armati ---- */
 function tankGeo(o, kind) {
-  const p = COL[o], b = Builder(), STEEL = '#8d949e';
-  const big = kind === 'pesante' || kind === 'mammut', w = big ? 11 : 9;
-  for (const x of [-w, w]) b.add(G.box, DARK, x, 4, 0, 6, 8, big ? 32 : 28);
-  b.add(G.box, p[1], 0, 9, 0, w * 2 - 2, 8, big ? 27 : 24);
-  b.add(G.cyl, p[0], 0, 15, -2, big ? 10 : 8, big ? 9 : 7, big ? 10 : 8);
-  if (kind === 'doppio' || kind === 'mammut') { for (const x of [-3.2, 3.2]) b.add(G.box, p[2], x, 15.5, 13, 3.2, 3.2, 20); }
-  else b.add(G.box, p[2], 0, 15, kind === 'lampo' ? 14 : 11, kind === 'lampo' ? 2.4 : big ? 5 : 3.5, kind === 'lampo' ? 2.4 : big ? 5 : 3.5, kind === 'lampo' ? 24 : 18);
-  if (kind === 'corazzato' || big) for (const x of [-w - 3, w + 3]) b.add(G.box, STEEL, x, 7.5, 0, 1.6, 7, 26);
-  if (kind === 'lampo') { for (const x of [-6, 6]) b.add(G.box, '#ffd23f', x, 13.5, -5, 2, 1.4, 16); b.add(G.box, '#ffd23f', 0, 14, -13, 16, 1.6, 4); }
-  if (kind === 'pesante') { b.add(G.dome, STEEL, 0, 19, -2, 6, 5, 6); b.add(G.box, STEEL, 0, 8, 14.5, 20, 6, 3); }
+  const p = COL[o], b = Builder(), TRACK = '#3a404c', HUB = '#b9c2cf';
+  const big = kind === 'pesante' || kind === 'mammut', w = big ? 11 : 9.5, len = big ? 32 : 28;
+  for (const x of [-w, w]) {   // cingoli con ruote
+    b.add(rbox(6.4, 9, len, 4.4), TRACK, x, 4.6, 0, 1, 1, 1);
+    for (let i = 0; i < 4; i++) {
+      const z = -len / 2 + 4.6 + i * (len - 9.2) / 3, side = x + Math.sign(x) * 3.4;
+      b.add(G.cyl, HUB, side, 4.4, z, 2.9, .9, 2.9, 0, 0, Math.PI / 2); b.add(G.ball, p[2], side + Math.sign(x) * .5, 4.4, z, 1.1, 1.1, 1.1);
+    }
+    b.add(rbox(7.6, 1.8, len - 3, .8), p[2], x, 9.6, 0, 1, 1, 1);
+  }
+  b.add(rbox(w * 2 - 3, 7, len - 3, 2.6), p[1], 0, 10, 0, 1, 1, 1);
+  b.add(rbox(w * 2 - 5, 3, 8, 1.2), p[0], 0, 12.8, len / 2 - 6, 1, 1, 1, .32);
+  for (const x of [-4.5, 4.5]) b.add(G.ball, GLOW, x, 10.5, len / 2 - 1.2, 1.5, 1.5, 1);
+  const r = big ? 10 : 8.4;
+  b.add(lathe([[0, 0], [r + .6, 0], [r + .2, 2.2], [r - 1.4, 5.8], [r * .5, 7.6], [0, 8]], 16), p[0], 0, 13, -2, 1, 1, 1);
+  b.add(G.cyl, p[2], 0, 13.6, -2, r + 1, 1.4, r + 1);
+  b.add(G.cyl, p[1], 2.5, 21.2, -4, 3, 1.4, 3); b.add(G.ball, GOLD, 2.5, 22.1, -4, 1, .7, 1);
+  b.add(G.cyl, WOOD2, -4.5, 24, -7, .35, 9, .35); b.add(G.ball, '#ff5a5a', -4.5, 28.6, -7, .9, .9, .9);
+  const barrel = (x, l, rad) => {
+    b.add(G.ball, p[2], x, 16.6, r - 3.4, rad + 1.6, rad + 1.4, rad + 1.2);
+    b.add(G.cyl, TRACK, x, 16.6, r - 3 + l / 2, rad, l, rad, Math.PI / 2);
+    b.add(G.cyl, p[2], x, 16.6, r - 2.6 + l, rad + .8, 3.2, rad + .8, Math.PI / 2);
+  };
+  if (kind === 'doppio' || kind === 'mammut') { barrel(-3.4, 17, 1.6); barrel(3.4, 17, 1.6); }
+  else barrel(0, kind === 'lampo' ? 22 : 16, kind === 'lampo' ? 1.3 : big ? 2.6 : 1.9);
+  if (kind === 'corazzato' || big) for (const x of [-w - 3.8, w + 3.8]) for (const z of [-len / 3.2, 0, len / 3.2]) b.add(rbox(1.8, 6.5, len / 3.6, .7), '#9aa5b5', x, 8.2, z, 1, 1, 1);
+  if (kind === 'lampo') { for (const x of [-6, 6]) b.add(rbox(2, 1.2, 16, .5), GOLD, x, 13.9, -5, 1, 1, 1); b.add(rbox(17, 1.6, 4.5, .7), GOLD, 0, 18, -len / 2 + 1, 1, 1, 1); for (const x of [-6, 6]) b.add(G.box, TRACK, x, 15, -len / 2 + 1, 1.2, 5, 2); }
+  if (kind === 'pesante') { b.add(G.dome, '#9aa5b5', 0, 20.4, -1, 4.5, 3.5, 4.5); b.add(rbox(21, 6, 3.5, 1.2), '#9aa5b5', 0, 7.5, len / 2 + .5, 1, 1, 1); }
   if (kind === 'mammut') {
-    b.add(G.dome, GOLD, 0, 19, -2, 7, 6, 7);
-    for (const x of [-8, 8]) b.add(G.cone, '#fff3d6', x, 8, 18, 2.4, 11, 2.4, Math.PI / 2);
-    for (const x of [-w - 3, w + 3]) for (const z of [-9, 0, 9]) b.add(G.ball, GOLD, x + Math.sign(x), 8, z, 1.6, 1.6, 1.6);
+    b.add(G.dome, GOLD, 0, 20.4, -1, 5.6, 4.6, 5.6); b.add(G.cone, GOLD, 0, 27, -1, 1.6, 5, 1.6);
+    for (const x of [-7.5, 7.5]) b.add(G.cone, '#fff3d6', x, 8, len / 2 + 5, 2.4, 11, 2.4, Math.PI / 2);
   }
   return b.build();
 }
@@ -235,6 +337,8 @@ export function createScene(canvas) {
     for (const [list, geo, n] of [[mans, manGeo(o), MAX], [tanks, tankGeo(o), MAX], [legs, legGeo(o), MAX * 2]]) {
       const im = new THREE.InstancedMesh(geo, MAT, n);
       im.count = 0; im.castShadow = true; im.frustumCulled = false; scene.add(im); list[o] = im; units.push(im);
+      const edge = new THREE.InstancedMesh(geo, LINE_UNIT, n);
+      edge.instanceMatrix = im.instanceMatrix; edge.count = 0; edge.frustumCulled = false; scene.add(edge); lines.push([edge, im]); im.userData.edge = edge;
     }
   }
   const mineB = Builder();
@@ -250,7 +354,7 @@ export function createScene(canvas) {
 
   let world = null, env = null, game = null, theme = 'prato';
   const roads = new Map(), towers = [], mines = [], clouds = [], lane = new WeakMap();
-  let spawned = 0;
+  let spawned = 0, edgesOn = true;
 
   /* colore scelto in bottega: rifa omini, carri e strade del giocatore */
   let skin = 'soldato', manSize = 1, tankSize = 1;
@@ -260,6 +364,7 @@ export function createScene(canvas) {
     mans[1].geometry.dispose(); mans[1].geometry = manGeo(1, skin, man && man.id);
     legs[1].geometry.dispose(); legs[1].geometry = legGeo(1);
     tanks[1].geometry.dispose(); tanks[1].geometry = tankGeo(1, tank && tank.id);
+    for (const [edge, im] of lines) edge.geometry = im.geometry;
     roadMat[1].color.set(pal[0]);
     for (const w of towers) w.key = '';
   }
@@ -286,6 +391,7 @@ export function createScene(canvas) {
       node.add(body, lamp); world.add(node); mines.push({ m, node, lamp });
     }
     units.forEach(u => u.count = 0);
+    for (const [edge] of lines) edge.count = 0;
   }
 
   function syncTower(w, time, tier) {
@@ -297,8 +403,10 @@ export function createScene(canvas) {
       w.model = towerModel(t.o, t.type, level); w.holder.add(w.model);
       if (t.type === 'a') {
         const b = Builder();
-        b.add(G.ball, DARK, 0, 0, 0, 11, 9, 11); b.add(G.cyl, DARK, 0, 1, 15, 4.5, 26, 4.5, Math.PI / 2, 0, 0); b.add(G.cyl, '#20242a', 0, 1, 28, 5.5, 4, 5.5, Math.PI / 2, 0, 0);
-        w.gun = mesh(b); w.gun.position.y = 46; w.holder.add(w.gun);
+        b.add(G.ball, '#4a5261', 0, 0, 0, 11, 9.5, 11); b.add(G.cyl, '#3a404c', 0, 1, 15, 4.6, 26, 4.6, Math.PI / 2, 0, 0);
+        for (const z of [11, 27]) b.add(G.cyl, z > 20 ? GOLD : '#8d96a6', 0, 1, z, 5.8, 3.4, 5.8, Math.PI / 2, 0, 0);
+        for (const x of [-11, 11]) { b.add(G.cyl, WOOD, x, -4, -1, 6.5, 2.4, 6.5, 0, 0, Math.PI / 2); b.add(G.ball, GOLD, x * 1.12, -4, -1, 1.8, 1.8, 1.8); }
+        w.gun = outlined(mesh(b)); w.gun.position.y = 46; w.holder.add(w.gun);
         if (t.o) {
           w.range = new THREE.Group();
           const d = flat(discGeo, '#ffffff', .14), r = flat(ringGeo, COL[t.o][0], .9);
@@ -355,7 +463,7 @@ export function createScene(canvas) {
       const off = u.tank ? 2 : 3 + lane.get(u), grow = Math.max(0, Math.min(1, (u.d - 8) / 22, (len - u.d - 6) / 18));
       const phase = u.d * .42, bob = u.tank ? 0 : (1 - Math.cos(phase * 2)) * .8;
       const kind = u.o !== 1 ? 1 : u.tank ? tankSize : manSize;
-      const size = (u.tank ? .7 + .3 * u.hp / u.max : 1.12) * kind * (.35 + .65 * grow);
+      const size = (u.tank ? .7 + .3 * u.hp / u.max : 1.2) * kind * (.35 + .65 * grow);
       body.position.set(X(p.x) - dz / len * off, 1.5 + bob, Z(p.y) + dx / len * off);
       body.rotation.set(u.tank ? 0 : .1, Math.atan2(dx, dz), u.tank ? 0 : Math.sin(phase) * .06, 'YXZ');
       body.scale.setScalar(size); body.updateMatrix();
@@ -368,6 +476,7 @@ export function createScene(canvas) {
       }
     }
     units.forEach(u => u.instanceMatrix.needsUpdate = true);
+    for (const [edge, im] of lines) edge.count = edgesOn ? im.count : 0;
   }
 
   /* particelle per scoppi, conquiste e spari */
@@ -444,6 +553,7 @@ export function createScene(canvas) {
     const slow = spent / frames > 1 / 48; frames = 0; spent = 0;
     if (!slow) return;
     if (ratio > 1.25) { ratio = ratio > 1.5 ? 1.5 : 1.25; renderer.setPixelRatio(Math.min(ratio, window.devicePixelRatio || 1)); renderer.setSize(vw, vh); }
+    else if (edgesOn) edgesOn = false;
     else if (sun.castShadow) sun.castShadow = false;
   }
   const height = i => towers[i].model ? towers[i].model.userData.h : 60;

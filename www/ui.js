@@ -23,13 +23,19 @@
     { id: 'grow', name: 'Reclutamento', desc: l => '+' + l * 6 + '% crescita torri' },
     { id: 'speed', name: 'Stivali', desc: l => '+' + l * 6 + '% velocità truppe' }];
   const COSTS = [100, 200, 350, 500, 700];
+  save.upMan = Object.assign({ atk: 0, hp: 0, spd: 0 }, save.upMan);
+  save.upTank = Object.assign({ atk: 0, hp: 0, spd: 0 }, save.upTank);
+  const UNIT_UPS = [
+    [{ id: 'atk', name: 'Forza', desc: l => '+' + l * 8 + '% danno alle torri' }, { id: 'hp', name: 'Resistenza', desc: l => '+' + l * 10 + '% vita dei soldati' }, { id: 'spd', name: 'Scatto', desc: l => '+' + l * 7 + '% velocità dei soldati' }],
+    [{ id: 'atk', name: 'Cannone', desc: l => '+' + l * 8 + '% danno alle torri' }, { id: 'hp', name: 'Corazza', desc: l => '+' + l * 10 + '% vita dei carri' }, { id: 'spd', name: 'Motore', desc: l => '+' + l * 7 + '% velocità dei carri' }]];
+  let sub = 0;   // cosa si potenzia: torri, soldati, carri
   const SKINS = [
     { name: 'Azzurro', price: 0, pal: ['#3fd6cf', '#1ea8a2', '#12736f'] },
     { name: 'Rosso', price: 300, pal: ['#ff6470', '#dc3545', '#9b1f2c'] },
     { name: 'Verde', price: 400, pal: ['#4fd66a', '#27a844', '#17702c'] },
     { name: 'Rosa', price: 500, pal: ['#ff85c8', '#e24a9e', '#9c2a6a'] },
     { name: 'Blu', price: 700, pal: ['#5b9dff', '#2f6fe0', '#1c479a'] }];
-  const bonus = () => ({ troops: save.up.troops * 2, grow: save.up.grow * .06, speed: save.up.speed * .06, soldier: save.soldier, tank: save.tank });
+  const bonus = () => ({ troops: save.up.troops * 2, grow: save.up.grow * .06, speed: save.up.speed * .06, soldier: save.soldier, tank: save.tank, upMan: save.upMan, upTank: save.upTank });
   /* esercito sbloccato in base al livello piu' alto battuto */
   const beaten = () => (save.max || 1) - 1;
   const owned = list => list.filter(k => beaten() >= k.req);
@@ -319,15 +325,16 @@
       if (save.coins < cost) return sound('no');
       save.coins -= cost; fn(); store(); sound('capture');
     }, 16);
-    if (tab === 0) UPGRADES.forEach((u, i) => {
-      const b = 162 + i * 92, l = save.up[u.id];
+    if (tab === 0) ['Torri', 'Soldati', 'Carri'].forEach((n, i) => button(n, 20 + i * 122, 154, 112, 32, sub === i ? '#1ea39d' : '#3c4d63', () => sub = i, 14));
+    if (tab === 0) (sub ? UNIT_UPS[sub - 1] : UPGRADES).forEach((u, i) => {
+      const up = [save.up, save.upMan, save.upTank][sub], b = 202 + i * 92, l = up[u.id];
       rr(x, 20, b, 360, 80, 14); fill(x, 'rgba(255,255,255,.09)');
       x.textAlign = 'left'; x.fillStyle = '#fff'; x.textBaseline = 'middle';
       x.font = '900 18px system-ui,sans-serif'; x.fillText(u.name, 34, b + 20);
       x.font = '600 13px system-ui,sans-serif'; x.fillStyle = '#c4d3e6';
       x.fillText(l ? u.desc(l) : 'Prossimo: ' + u.desc(1), 34, b + 43);
       for (let k = 0; k < 5; k++) { rr(x, 34 + k * 30, b + 59, 25, 9, 4); fill(x, k < l ? '#ffd23f' : '#3c4d63'); }
-      if (l < 5) price(String(COSTS[l]), 270, b + 18, COSTS[l], () => save.up[u.id]++);
+      if (l < 5) price(String(COSTS[l]), 270, b + 18, COSTS[l], () => up[u.id]++);
       else text(x, 'MAX', 318, b + 40, 18, '#ffd23f');
     });
     if (tab === 1) {
